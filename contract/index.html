@@ -442,7 +442,16 @@ function decStrokes(str){
 /* ---------- 계약 내용을 링크(URL)에 담기 ---------- */
 const LINK_KEY="c";
 function b64url(bytes){let bin="";for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
-function unb64url(str){str=str.replace(/-/g,"+").replace(/_/g,"/");while(str.length%4)str+="=";const bin=atob(str);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
+function unb64url(str){
+  /* URL로 이스케이프된 값도 원래 Base64로 되돌린 뒤 읽는다.
+     기존 ?c= / #c= 링크와 표준 Base64의 + 문자는 그대로 보존한다. */
+  for(let i=0;i<2&&str.indexOf("%")!==-1;i++)str=decodeURIComponent(str);
+  str=str.replace(/-/g,"+").replace(/_/g,"/");
+  while(str.length%4)str+="=";
+  const bin=atob(str),out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out;
+}
 /* 링크에 담을 때만 항목 이름을 한 글자로 줄인다 (c_name → a).
    예전 링크는 긴 이름 그대로라 표에 없는 이름은 건드리지 않고 통과시킨다. */
 const K_SHORT={c_name:"a",c_ceo:"b",c_bizno:"c",c_tel:"d",c_addr:"e",w_site:"f",w_platform:"g",
@@ -526,10 +535,14 @@ function readLinkState(){
 }
 /* 붙여넣은 텍스트에서 계약 내용 부분만 뽑아 다시 연다 */
 function reopenFromText(text){
-  const m=/[#?&]c=([A-Za-z0-9_-]{20,})/.exec(text||"");
+  const m=/[#?&]c=([^&#\s]+)/.exec(text||"");
   if(!m)return false;
-  location.replace(location.origin+location.pathname+"?"+LINK_KEY+"="+m[1]);
-  return true;
+  try{
+    const state=decodeState(m[1]);
+    if(!state||typeof state!=="object"||Array.isArray(state))return false;
+    location.replace(location.origin+location.pathname+"?"+LINK_KEY+"="+encodeState(state));
+    return true;
+  }catch(err){return false;}
 }
 
 function isKakaoInApp(){return /KAKAOTALK/i.test(navigator.userAgent);}
