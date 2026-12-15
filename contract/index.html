@@ -535,7 +535,7 @@ function readLinkState(){
 }
 /* 붙여넣은 텍스트에서 계약 내용 부분만 뽑아 다시 연다 */
 function reopenFromText(text){
-  const m=/[#?&]c=([^&#\s]+)/.exec(text||"");
+  const m=/[#?&]c=([A-Za-z0-9_%+\/=-]+)(?=[)&#\s]|$)/.exec(text||"");
   if(!m)return false;
   try{
     const state=decodeState(m[1]);
